@@ -5,6 +5,21 @@ All notable changes to ai-skills will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions track the upstream [whetstone plugin](https://github.com/iliaal/whetstone).
 
+## [5.1.9] - 2026-12-06
+
+### Changed
+- `ia-code-review` added security-review rows for empty or default signing keys, keyed hashes used as MACs, algorithm allowlists built from the token's own `alg`, SSH host-key auto-accept and disabled Rust TLS verification, webhook signatures checked without a replay window, and redactors that miss symbol keys or encoded secrets. It also flagged caps the bounded actor can raise itself, prefix-only `parseFloat` on money strings, index flags that hide edits from a clean-checkout check, and external review failures reported only in the JSONL event stream.
+- `ia-php-laravel` recorded Laravel regressions fixed in v13.45.0: `trustProxies(at: '*')` trusted every hop from v13.20.0 through v13.44.1, and through v13.44.1 and every 12.x release through v12.74.0, `dimensions` passed any SVG, `not_in` accepted equivalent strings such as `"01"`, and `enforceSameOrigin()` judged `https://evil.com\@app.test` same-origin.
+- `ia-rust-systems` added FFI export checks (`catch_unwind` at every `extern "C"` boundary, memory freed through the crate's own free function) and bound rules for `unsafe impl Send` and `Sync`. The axum shutdown example started its drain budget when the signal fires.
+- `ia-linux-bash-scripting` and `ia-verification-before-completion` stopped relying on `set -e` for commands an agent runs through its shell tool, where the harness can ignore errexit. `/ia-resolve-pr` chained its preview steps with `&&`.
+- `ia-nodejs-backend` covered NestJS `ValidationPipe` passing the unconverted input to handlers, Express status errors from body parsing, messages that fail deserialization and are never settled, and keep-alive connections that outlast the shutdown budget.
+- `ia-agent-native-architecture` executed tool calls only when the stop reason is tool use, and returned partial results for truncated tool calls and empty replies. Its hook guidance denied when an operator-named policy file is missing, and intervention evaluation added leave-one-out arms and transcript-verified exposure.
+- `ia-orchestrating-swarms` sized extraction workers by input density, asked for an agent budget before input-scaled fan-out, and merged re-run results by rule. `ia-git-worktree` weighed harness-supplied worktrees, `ia-md-docs` scoped approval rules by action and resolved Codex `AGENTS.override.md`, `ia-frontend-design` added a motion frequency budget and interaction timing, and `ia-writing` kept customer data and secrets out of PR descriptions.
+- `ia-code-review` activated on "reviewing", "reviewed", and "reviews", and took over "deep review" requests about code from `ia-meta-prompting`.
+### Fixed
+- `ia-planning`'s `init-plan.sh` dropped GNU-only `mv -T`, and the plan format stated its Bash 4.1 requirement. `/ia-plan` named one template owner per plan type.
+- `ia-test-audit`'s JUnit census matched rootdir-relative report paths instead of reporting collected files as never run.
+
 ## [5.1.8] - 2026-11-28
 
 ### Changed
