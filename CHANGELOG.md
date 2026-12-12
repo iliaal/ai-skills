@@ -5,6 +5,20 @@ All notable changes to ai-skills will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions track the upstream [whetstone plugin](https://github.com/iliaal/whetstone).
 
+## [5.1.10] - 2026-12-12
+
+### Changed
+- `/ia-review`, `/ia-work`, and `/ia-lfg` bind review results to the frozen candidate and approved criteria. Each required criterion needs evidence, and an incomplete review or browser run blocks readiness even when it reports no findings. `ia-code-review` requires external reviewers to work within the approved packet.
+- `/ia-resolve-pr` and `ia-receiving-code-review` share a reply procedure that verifies the GitHub host, PR, thread, and approved body. `/ia-document-release` verifies the exact PR edit and checks project documentation gates. `/ia-plan` publishes a separate approved issue draft, and `/ia-changelog` verifies Discord receipts.
+- `ia-planning` carries the chosen plan through execution and resumption, checks that scratch files stay untracked and ignored, and protects existing formal plans. `ia-orchestrating-swarms` requires fencing or verified quiescence before taking over expired work. `ia-agent-native-architecture` preserves reconciliation evidence and grades agent actions against the applicable policy.
+- `ia-postgresql` clarifies replica replay, JSON update triggers, and concurrent indexes. `ia-php-laravel` ties migrations and conflict recovery to the database contract. `ia-terraform` documents which outputs can expose sensitive values and how to fail a gate on Trivy findings.
+- `ia-nodejs-backend`, `ia-python-services`, `ia-rust-systems`, `ia-c-systems`, `ia-cpp-systems`, and `ia-linux-bash-scripting` correct examples for streaming, errors, FFI, formatting, and test gates. `ia-md-docs` explains the scope of native `AGENTS.md` loading.
+### Fixed
+- `ia-git-worktree` rechecks worktree identity before removal and verifies that rollback restores the expected tree, including submodule entries. `ia-verification-before-completion` preserves the caller’s index during isolated verification. `/ia-work` branches from the exact fetched default branch without moving its local tip.
+- `/ia-test-browser` can reuse an authorized server or start one under the repository’s documented setup. It separates navigation errors from later action errors. `/ia-feature-video` stops when capture prerequisites fail, and `ia-react-frontend` binds Playwright authentication fixtures to the verified test environment. `/ia-verify` includes relevant accessibility checks for CSS-only changes.
+- Subagent starts with the same ID claim a task only once. Trigger tests use the same regex dialect and byte rules as the hooks. `ia-code-review` recognizes explicit review requests and skips fix-only requests that mention an earlier review.
+- `ia-test-audit` attributes JUnit results to the reported file, accepts qualified path spellings, and rejects other XML report types. Its duplicate detector separates skipped and expected-failure cases from active tests. `ia-writing-tests` improves the ordering and single-flight examples, and `ia-debugging` reports diagnostic environment key presence without values.
+
 ## [5.1.9] - 2026-12-06
 
 ### Changed
