@@ -5,6 +5,20 @@ All notable changes to ai-skills will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions track the upstream [whetstone plugin](https://github.com/iliaal/whetstone).
 
+## [5.1.11] - 2026-12-19
+
+### Changed
+- `ia-git-worktree` separates checkout creation from dependency setup and checks the destination branch, merge result, and commit ancestry before cleanup. `ia-verification-before-completion` preserves the scratch directory if checkout removal fails.
+- `ia-code-review` carries read restrictions into delegated reviews and checks both sides of renames before splitting diffs. `ia-receiving-code-review` escalates feedback that falls outside automatic decisions. `/ia-resolve-pr` verifies each resolved thread by ID.
+- `ia-agent-native-architecture` persists budget reservations before paid calls, reconciles interrupted attempts, and reports truncated output as partial. `ia-debugging` explains how to reconcile conflicting totals and report incomplete telemetry.
+- `ia-writing-tests` covers stale outputs and independent rate-limit buckets. `ia-linux-bash-scripting` tests the actual shell steps in workflow files. `ia-writing` preserves required PR fields even on small changes.
+### Fixed
+- `ia-planning` protects unchecked tasks in ordered lists and lists using alternate bullets or spacing. `/ia-deepen-plan` preserves uncommitted and untracked input when reverting edits. `ia-md-docs` keeps migrated project instructions intact.
+- Trigger rules for `ia-reflect`, `ia-meta-prompting`, `ia-document-review`, and `ia-simplifying-code` avoid false matches on filenames, URL paths, and unrelated editing requests. Added 25 regression cases.
+- `ia-test-audit` recognizes indented Rust panic tests and limits duplicate-test traversal to AST fields that can contain nodes.
+- `ia-php-laravel` covers lost enum keys and all-zero binary identifiers. `ia-nodejs-backend` distinguishes raw string validation from coercion. `ia-react-frontend` matches browser responses to the requested search, and `ia-frontend-design` checks heading breaks across screen sizes.
+- `ia-c-systems`, `ia-cpp-systems`, and `ia-rust-systems` correct examples for PHP return macros, lock lifetimes, shared Axum state, and shutdown deadlines. `ia-python-services` targets individual dependency upgrades. `ia-terraform` applies the exact destruction plan reviewed by the operator.
+
 ## [5.1.10] - 2026-12-12
 
 ### Changed
