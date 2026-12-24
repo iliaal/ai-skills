@@ -160,11 +160,25 @@ def _py_detail_checked(func: ast.AST) -> bool:
     return False
 
 
+STMT_LIST_FIELDS = ("body", "orelse", "finalbody", "handlers", "cases")
+
+
+def _functions(tree: ast.AST):
+    """Yield every def in the tree. A def is a statement, so only statement lists are walked."""
+    todo = [tree]
+    while todo:
+        node = todo.pop()
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            yield node
+        for field in STMT_LIST_FIELDS:
+            todo.extend(getattr(node, field, ()))
+
+
 def scan_python(path: str, text: str) -> list[Hit]:
     tree = ast.parse(text)
     hits: list[Hit] = []
-    for func in ast.walk(tree):
-        if not isinstance(func, ast.FunctionDef | ast.AsyncFunctionDef) or not func.name.startswith("test"):
+    for func in _functions(tree):
+        if not func.name.startswith("test"):
             continue
         status_line = None
         for node in ast.walk(func):
@@ -316,7 +330,9 @@ def scan_rust(path: str, text: str) -> list[Hit]:
     for i, (offset, name, attrs) in enumerate(starts):
         end = starts[i + 1][0] if i + 1 < len(starts) else len(text)
         body, line = text[offset:end], lines[i]
-        # Attribute and doc lines directly above the #[test] line, nearest first.
+        # Attribute lines directly above the #[test] line, nearest first, walking
+        # past lines with three or more leading slashes without matching
+        # attributes inside the comment text.
         # Text before #[test] on its own line counts only if it is not just
         # indentation, so an indented test still reaches the lines above it.
         row = bisect_right(line_ends, offset)
@@ -324,7 +340,10 @@ def scan_rust(path: str, text: str) -> list[Hit]:
         above = [text[row_start:offset]] if text[row_start:offset].strip() else []
         leading = []
         for prior in chain(above, (source_lines[j] for j in range(row - 1, -1, -1))):
-            if not prior.strip().startswith(("#[", "///")):
+            stripped = prior.strip()
+            if stripped.startswith("///"):
+                continue
+            if not stripped.startswith("#["):
                 break
             leading.append(prior)
         if "#[should_panic]" in attrs or any("#[should_panic]" in p for p in leading):
@@ -368,7 +387,9 @@ def main() -> int:
         scanner = SCANNERS[Path(name).suffix]
         try:
             hits.extend(scanner(name, Path(name).read_text(errors="replace")))
-        except (OSError, SyntaxError) as error:
+        # ast.parse also raises ValueError (some f-strings on 3.12+), RecursionError and
+        # MemoryError (expressions nested too deep); one such file must not end the scan.
+        except (OSError, SyntaxError, ValueError, RecursionError, MemoryError) as error:
             failures += 1
             print(f"weak_negatives: unparsed {name}: {error}", file=sys.stderr)
     if args.kind:

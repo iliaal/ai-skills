@@ -2,7 +2,7 @@
 
 Run instrumentation and mutations only in an isolated scratch copy for read-only
 audits. Preserve the user's current source and relevant local changes in that copy.
-The commands below support the semantic review in `SKILL.md`; they do not replace it.
+The commands below support reading the tests; they do not replace it.
 
 Tool names and flags below were current when written. Confirm each with `--help` or the
 tool's docs before running it, and prefer the repository's pinned wrapper over a global
@@ -118,10 +118,10 @@ pin, not the message text.
 
 | Stack | Resolved | Not resolved |
 |---|---|---|
-| Python | fixture parameters, `parametrize` cases (a plain test can match one case), module constants, same-module helper defaults, observation bindings | conftest fixture bodies, imported helpers and constants, `setUp` state |
+| Python | fixture parameters, `parametrize` cases (a plain test can match one case), module constants, same-module helper defaults, observation bindings | class-level and `pytestmark` `parametrize` cases (the table's text is compared), conftest fixture bodies, imported helpers and constants, `setUp` state |
 | Rust | `let` locals; `#[rstest]`/`#[test_case]` attributes as the data source | helper bodies; each parametrized fn is one unit |
-| PHP | `$variables`; `->assert*` chains split from the request; data provider name and parameters as the data source | `setUp`, `$this->` properties (a stateful body pairs only within its own file), provider rows |
-| JS/TS | `const`/`let`/`var` locals; `it.each` tables as the data source; explicit skips and todos excluded from groups | `beforeEach`, module-level mocks, reordered statements, conditional skips |
+| PHP | `$variables`; `->assert*` chains split from the request; data providers, `TestWith` rows, Pest `->with()` datasets, and parameters as the data source | `setUp`, `$this->` properties (a stateful body pairs only within its own file), rows built by a provider method |
+| JS/TS | `const`/`let`/`var` locals; `it.each` and `describe.each` tables as the data source; explicit skips and todos excluded from groups | `beforeEach`, module-level mocks, reordered statements, conditional skips |
 
 The status, polarity, harness, and clique gates apply to every stack. Two refinements are
 Python only: literals that select what to read are not counted as signal, and a test whose
