@@ -9,7 +9,7 @@ is given.
 | [weak_negatives.py](../scripts/weak_negatives.py) `<test globs>` | A refusal test may accept the wrong refusal |
 | [duplicate_tests.py](../scripts/duplicate_tests.py) `<test globs> --json` | Tests with the same structure |
 | [junit_census.py](../scripts/junit_census.py) `<report.xml> --test-files <glob>` | Skipped or never collected files; PHPUnit tests without assertions |
-| [guard_pins.py](../scripts/guard_pins.py) `--src <glob> --tests <glob>` | Refusal text that no test mentions |
+| [guard_pins.py](../scripts/guard_pins.py) `--src <glob> --tests <glob>` | Refusal text unmatched by any ≥12-char test literal (candidates) |
 | [pytest_reach_probe.py](../scripts/pytest_reach_probe.py) | Which guard refused; runs the suite, so use a scratch copy ([stacks.md](./stacks.md)) |
 
 Read before trusting any detector output. The detectors are discovery aids; their
@@ -52,10 +52,10 @@ syntax. Reconcile omissions with the inventory before proceeding.
   Check the actual gate for computed marks, conditional skips, and focused tests.
 
 - **Silent losses with exit status 0:** all four static scripts skip directories named
-  `build`, `dist`, `target`, `vendor`, or `coverage`, also inside the test tree; a
-  misspelled `--kind` reports zero candidates; `guard_pins.py` ignores backtick strings
-  in `.mts`/`.cts` and counts everything after the first `#[cfg(test)]` in a Rust file
-  as tests. `weak_negatives.py` misses `pytest.raises(X, f)` and a tuple of exceptions.
+  `build`, `dist`, `target`, `vendor`, or `coverage`, also inside the test tree;
+  `guard_pins.py` counts everything after the first `#[cfg(test)]` in a Rust file as
+  tests. `weak_negatives.py` reads some JS/TS tests, such as `it.skip(...)` or one with
+  a variable as its title, as part of the test above them.
 - The reach probe records no reason when stderr is not captured or is merged into stdout.
 
 ## Consolidation leads

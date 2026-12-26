@@ -68,7 +68,7 @@ def literals(line: str, suffix: str) -> list[str]:
     found = [m.group(1) for m in DOUBLE.finditer(line)]
     if suffix not in (".rs",):
         found += [m.group(1) for m in SINGLE.finditer(line)]
-    if suffix in (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"):
+    if suffix in (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".mts", ".cts"):
         found += [m.group(1) for m in BACKTICK.finditer(line)]
     return found
 
@@ -151,7 +151,16 @@ def main() -> int:
             continue
         seen.add(literal)
         fragments = [f.strip() for f in HOLE.split(literal) if len(f.strip()) >= args.needle_min]
-        pinned = any(n in literal or (fragments and contains_in_order(n, fragments)) for n in needles)
+        # Zero/one fragments need no ordered scan or Python call per needle.
+        if not fragments:
+            pinned = any(needle in literal for needle in needles)
+        elif len(fragments) == 1:
+            fragment = fragments[0]
+            pinned = any(needle in literal or fragment in needle for needle in needles)
+        else:
+            pinned = any(
+                needle in literal or contains_in_order(needle, fragments) for needle in needles
+            )
         if not pinned:
             unpinned.append((name, number, literal))
 

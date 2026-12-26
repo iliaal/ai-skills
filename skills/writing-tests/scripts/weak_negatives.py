@@ -27,6 +27,10 @@ from collections import Counter
 from itertools import accumulate, chain
 from pathlib import Path
 
+if sys.version_info < (3, 11):
+    print("weak_negatives: Python 3.11+ required", file=sys.stderr)
+    sys.exit(2)
+
 SKIP_DIRS = {
     "node_modules",
     "vendor",
@@ -52,6 +56,7 @@ def expand(patterns: list[str]) -> list[str]:
 
 
 Hit = tuple[str, int, str, str, str]
+KINDS = ("status-only", "or-alternative", "bare-throw", "should-panic")
 
 GENERIC_ERRORS = {
     "Exception",
@@ -160,6 +165,13 @@ def _py_detail_checked(func: ast.AST) -> bool:
     return False
 
 
+def _expects_generic(node: ast.AST) -> bool:
+    """A tuple of exception types is as weak as its most generic member."""
+    if isinstance(node, ast.Tuple):
+        return any(_expects_generic(item) for item in node.elts)
+    return ast.unparse(node).split(".")[-1] in GENERIC_ERRORS
+
+
 STMT_LIST_FIELDS = ("body", "orelse", "finalbody", "handlers", "cases")
 
 
@@ -199,10 +211,10 @@ def scan_python(path: str, text: str) -> list[Hit]:
                     call = item.context_expr
                     if (
                         isinstance(call, ast.Call)
-                        and ast.unparse(call.func).endswith("raises")
+                        and ast.unparse(call.func).endswith(("raises", "assertRaises"))
                         and not any(k.arg == "match" for k in call.keywords)
                         and call.args
-                        and ast.unparse(call.args[0]).split(".")[-1] in GENERIC_ERRORS
+                        and _expects_generic(call.args[0])
                     ):
                         var = item.optional_vars
                         used = var is not None and any(
@@ -213,6 +225,11 @@ def scan_python(path: str, text: str) -> list[Hit]:
                         )
                         if not used:
                             hits.append((path, node.lineno, "bare-throw", func.name, ast.unparse(call)[:140]))
+            # raises(X, f) as a statement drops the exception, and its keywords go to f, match= included.
+            if isinstance(node, ast.Expr) and isinstance(call := node.value, ast.Call):
+                name = ast.unparse(call.func).split(".")[-1]
+                if name in ("raises", "assertRaises") and len(call.args) > 1 and _expects_generic(call.args[0]):
+                    hits.append((path, node.lineno, "bare-throw", func.name, ast.unparse(call)[:140]))
         if status_line is not None and not _py_detail_checked(func):
             hits.append(
                 (path, status_line, "status-only", func.name, "status/exit code is the only refusal evidence")
@@ -240,7 +257,7 @@ def _blocks(text: str, start_re: re.Pattern[str]) -> list[tuple[int, str, str]]:
     return out
 
 
-JS_START = re.compile(r"\b(?:it|test)(?:\.(?:only|each\([^)]*\)|concurrent))?\s*\(\s*(['\"`])(?P<name>.+?)\1")
+JS_START = re.compile(r"\b(?:it|test)(?:\.(?:only|(?:each|for)\([^)]*\)|concurrent))?\s*\(\s*(['\"`])(?P<name>.+?)\1")
 JS_BARE_THROW = re.compile(r"\.(?:toThrow|toThrowError)\(\s*\)")
 JS_STATUS = re.compile(
     r"expect\([^)]*\.(?:status|statusCode|exitCode|code)\)\s*\.(?:toBe|toEqual|toStrictEqual)\(\s*(?:[45]\d\d|[1-9]\d?)\s*\)"
@@ -272,7 +289,7 @@ def scan_js(path: str, text: str) -> list[Hit]:
 PHP_START = re.compile(
     r"function\s+(?P<name>test\w*)\s*\("
     r"|(?:#\[Test\]|@test)[\s\S]{0,200}?function\s+(?P<name2>\w+)\s*\("
-    r"|^\s*(?:it|test)\s*\(\s*(['\"])(?P<name3>.+?)\3",
+    r"|^[^\S\n]*(?:it|test)\s*\(\s*(['\"])(?P<name3>.+?)\3",
     re.MULTILINE,
 )
 PHP_STATUS = re.compile(
@@ -311,7 +328,32 @@ def scan_php(path: str, text: str) -> list[Hit]:
     return hits
 
 
-RS_START = re.compile(r"#\[test\](?P<attrs>(?:\s*#\[[^\]]*\])*)\s*(?:async\s+)?fn\s+(?P<name>\w+)")
+# Heuristic subset of duplicate_tests.rust_tests. Allow two nested
+# square-bracket levels in macro arguments (e.g. test_case(vec![vec![1]])),
+# while retaining the simple form for unbalanced brackets in literal text.
+# Commit to each complete attribute so repeated attributes cannot cause a
+# combinatorial retry of the overlapping alternatives. Not a Rust tokenizer:
+# deeper nesting, comments between attributes and other modifiers may be missed.
+# Treat a complete char or raw string as a single atom, before its opening
+# characters can be interpreted individually. Lifetimes still fall through
+# to ordinary text. Each embedded raw-string pattern needs its own group name.
+def _rs_atom(group: str) -> str:
+    raw = rf'r(?P<{group}>#{{0,255}})"[\s\S]*?"(?P={group})'
+    char = r"""'(?:\\(?:u\{[0-9a-fA-F_]+\}|x[0-9a-fA-F]{2}|[^\r\n])|[^'\\\r\n])'"""
+    return rf'(?>{raw}|{char}|"(?:\\[\s\S]|[^"\\])*"|[^\[\]"])'
+
+
+def _rs_nested(prefix: str) -> str:
+    outer, inner, deepest = (_rs_atom(f"{prefix}{i}") for i in range(3))
+    return rf"(?:{outer}|\[(?:{inner}|\[{deepest}*\])*\])*"
+
+
+_RS_ATTR_CONTENT = rf"(?:{_rs_nested('attr')}|[^\]]*)"
+RS_START = re.compile(
+    rf"#\[(?:(?:\w+::)*(?:test|rstest|test_case)|quickcheck)(?>(?:\s*\((?:{_rs_nested('marker')}|[^\]]*)\))?\])"
+    rf"(?P<attrs>(?:\s*#\[(?>{_RS_ATTR_CONTENT}\]))*)\s*"
+    r"(?:pub(?:\s*\(\s*crate\s*\))?\s+)?(?:async\s+)?fn\s+(?P<name>\w+)"
+)
 RS_IS_ERR = re.compile(r"assert!\(\s*[^;]*?\.is_err\(\)\s*\)|matches!\([^;]*Err\(\s*_\s*\)\s*\)")
 RS_DETAIL = re.compile(
     r"unwrap_err\(\)|\.err\(\)|to_string\(\)|expect_err|Err\(\s*[A-Z]\w*(?:::\w+)+|contains\("
@@ -366,7 +408,7 @@ def main() -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("patterns", nargs="+", help="globs of test files (** allowed)")
-    parser.add_argument("--kind", action="append", help="only report these kinds")
+    parser.add_argument("--kind", action="append", choices=KINDS, help="only report these kinds")
     args = parser.parse_args()
 
     pattern_files = [(pattern, expand([pattern])) for pattern in args.patterns]
